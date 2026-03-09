@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SNIP — Link Analytics Shortener</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #c8f135;
+    --accent2: #f1c135;
+    --text: #f0f0f0;
+    --muted: #666;
+    --danger: #ff4d4d;
+    --success: #4dffb8;
+    --radius: 12px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(200,241,53,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(200,241,53,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 48px 0 40px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+    animation: fadeDown 0.6s ease both;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2.4rem;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .logo span { color: var(--accent); }
+  .logo-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .stats-pill {
+    display: flex;
+    gap: 20px;
+  }
+  .stat {
+    text-align: right;
+  }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* Input section */
+  .shorten-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    margin-bottom: 40px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+  .section-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .url-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.88rem;
+    padding: 14px 18px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .url-input::placeholder { color: var(--muted); }
+  .url-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(200,241,53,0.08);
+  }
+  .url-input.error {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(255,77,77,0.1);
+  }
+  .btn {
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.88rem;
+    padding: 14px 28px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: #d4f54a;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 24px rgba(200,241,53,0.25);
+  }
+  .btn:active { transform: translateY(0); }
+
+  .error-msg {
+    color: var(--danger);
+    font-size: 0.75rem;
+    margin-top: 10px;
+    display: none;
+    animation: shake 0.3s ease;
+  }
+  .error-msg.show { display: block; }
+
+  /* Success toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 16px 24px;
+    font-size: 0.82rem;
+    max-width: 340px;
+    z-index: 999;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: transform 0.35s cubic-bezier(0.16,1,0.3,1), opacity 0.35s ease;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  .toast-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+  }
+  .toast-url {
+    color: var(--muted);
+    word-break: break-all;
+  }
+
+  /* Dashboard */
+  .dashboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+  .dashboard-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  .clear-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .clear-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  .empty-state {
+    text-align: center;
+    padding: 64px 24px;
+    color: var(--muted);
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+  .empty-icon {
+    font-size: 3rem;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+  .empty-text {
+    font-size: 0.85rem;
+  }
+
+  /* Link cards */
+  .links-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .link-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: center;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    animation: cardIn 0.4s ease both;
+  }
+  .link-card:hover {
+    border-color: rgba(200,241,53,0.3);
+    transform: translateX(3px);
+    box-shadow: -3px 0 0 var(--accent);
+  }
+  .link-info { min-width: 0; }
+  .original-url {
+    font-size: 0.78rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 8px;
+  }
+  .short-url-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .short-url {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--accent);
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .short-url:hover { color: #d4f54a; text-decoration: underline; }
+  .copy-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    padding: 3px 9px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .copy-btn:hover { background: var(--border); color: var(--text); }
+  .copy-btn.copied { color: var(--success); border-color: var(--success); }
+
+  .card-right { text-align: right; flex-shrink: 0; }
+  .click-count {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2rem;
+    color: var(--accent2);
+    line-height: 1;
+    transition: transform 0.2s;
+  }
+  .click-count.bump {
+    animation: bump 0.3s ease;
+  }
+  .click-label {
+    font-size: 0.62rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .created-at {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* Redirect modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(4px);
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .modal-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 48px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+    transform: scale(0.92);
+    transition: transform 0.3s cubic-bezier(0.16,1,0.3,1);
+  }
+  .modal-overlay.show .modal { transform: scale(1); }
+  .modal-icon {
+    font-size: 3rem;
+    margin-bottom: 16px;
+  }
+  .modal-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.3rem;
+    margin-bottom: 8px;
+  }
+  .modal-sub {
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-bottom: 20px;
+    line-height: 1.5;
+  }
+  .modal-url {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.78rem;
+    color: var(--accent);
+    word-break: break-all;
+    margin-bottom: 24px;
+    text-align: left;
+  }
+  .modal-actions { display: flex; gap: 10px; justify-content: center; }
+  .btn-go {
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.88rem;
+    padding: 12px 28px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .btn-go:hover { background: #d4f54a; transform: translateY(-1px); }
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    padding: 12px 20px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .btn-cancel:hover { border-color: var(--text); color: var(--text); }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  @keyframes bump {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  @media (max-width: 600px) {
+    .input-row { flex-direction: column; }
+    header { flex-direction: column; align-items: flex-start; gap: 20px; }
+    .link-card { grid-template-columns: 1fr; }
+    .card-right { text-align: left; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <div class="logo-sub">vibeathon · round 1</div>
+      <div class="logo">SN<span>I</span>P</div>
+    </div>
+    <div class="stats-pill">
+      <div class="stat">
+        <div class="stat-val" id="totalLinks">0</div>
+        <div class="stat-label">Links</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="totalClicks">0</div>
+        <div class="stat-label">Total Clicks</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Shorten Section -->
+  <div class="shorten-section">
+    <div class="section-label">Shorten a URL</div>
+    <div class="input-row">
+      <input
+        class="url-input"
+        id="urlInput"
+        type="text"
+        placeholder="https://your-very-long-url.com/paste/it/here"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="btn" onclick="shortenURL()">SNIP IT →</button>
+    </div>
+    <div class="error-msg" id="errorMsg">⚠ Please enter a valid URL (must start with http:// or https://)</div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="dashboard-header">
+    <div class="dashboard-title">Your Links</div>
+    <button class="clear-btn" onclick="clearAll()">Clear All</button>
+  </div>
+
+  <div id="linksContainer">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">✂️</div>
+      <div class="empty-text">No links yet. Snip your first URL above.</div>
+    </div>
+    <div class="links-list" id="linksList"></div>
+  </div>
+</div>
+
+<!-- Redirect Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-icon">🔗</div>
+    <div class="modal-title">Redirecting you…</div>
+    <div class="modal-sub">This short link points to:</div>
+    <div class="modal-url" id="modalURL"></div>
+    <div class="modal-actions">
+      <button class="btn-go" id="modalGo" onclick="confirmRedirect()">Go there →</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <div class="toast-title">✓ Link created!</div>
+  <div class="toast-url" id="toastUrl"></div>
+</div>
+
+<script>
+  const BASE = 'snip.io/';
+  let pendingRedirectId = null;
+
+  // ── Storage ────────────────────────────────────────────────
+  function loadLinks() {
+    try { return JSON.parse(localStorage.getItem('snip_links') || '[]'); }
+    catch { return []; }
+  }
+  function saveLinks(links) {
+    localStorage.setItem('snip_links', JSON.stringify(links));
+  }
+
+  // ── Helpers ────────────────────────────────────────────────
+  function generateCode() {
+    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  }
+
+  function isValidURL(str) {
+    try {
+      const url = new URL(str.trim());
+      return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch { return false; }
+  }
+
+  function timeAgo(ts) {
+    const diff = Date.now() - ts;
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.floor(h/24)}d ago`;
+  }
+
+  // ── Shorten ────────────────────────────────────────────────
+  function shortenURL() {
+    const input = document.getElementById('urlInput');
+    const errorMsg = document.getElementById('errorMsg');
+    const raw = input.value.trim();
+
+    input.classList.remove('error');
+    errorMsg.classList.remove('show');
+
+    if (!raw || !isValidURL(raw)) {
+      input.classList.add('error');
+      errorMsg.classList.add('show');
+      input.focus();
+      return;
+    }
+
+    const links = loadLinks();
+    const code = generateCode();
+    const newLink = {
+      id: code,
+      original: raw,
+      short: BASE + code,
+      clicks: 0,
+      createdAt: Date.now()
+    };
+
+    links.unshift(newLink);
+    saveLinks(links);
+
+    input.value = '';
+    renderDashboard();
+    updateHeaderStats();
+    showToast(newLink.short);
+  }
+
+  // ── Render ────────────────────────────────────────────────
+  function renderDashboard() {
+    const links = loadLinks();
+    const list = document.getElementById('linksList');
+    const empty = document.getElementById('emptyState');
+
+    list.innerHTML = '';
+
+    if (links.length === 0) {
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    links.forEach((link, i) => {
+      const card = document.createElement('div');
+      card.className = 'link-card';
+      card.style.animationDelay = `${i * 0.05}s`;
+      card.innerHTML = `
+        <div class="link-info">
+          <div class="original-url" title="${escHtml(link.original)}">${escHtml(link.original)}</div>
+          <div class="short-url-row">
+            <span class="short-url" onclick="triggerRedirect('${link.id}')">${escHtml(link.short)}</span>
+            <button class="copy-btn" onclick="copyShort(this, '${link.short}')">copy</button>
+          </div>
+          <div class="created-at">Created ${timeAgo(link.createdAt)}</div>
+        </div>
+        <div class="card-right">
+          <div class="click-count" id="count-${link.id}">${link.clicks}</div>
+          <div class="click-label">clicks</div>
+        </div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  function updateHeaderStats() {
+    const links = loadLinks();
+    document.getElementById('totalLinks').textContent = links.length;
+    document.getElementById('totalClicks').textContent = links.reduce((s, l) => s + l.clicks, 0);
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Redirect ───────────────────────────────────────────────
+  function triggerRedirect(id) {
+    const links = loadLinks();
+    const link = links.find(l => l.id === id);
+    if (!link) return;
+
+    pendingRedirectId = id;
+    document.getElementById('modalURL').textContent = link.original;
+    document.getElementById('modalOverlay').classList.add('show');
+  }
+
+  function confirmRedirect() {
+    if (!pendingRedirectId) return;
+    const links = loadLinks();
+    const link = links.find(l => l.id === pendingRedirectId);
+    if (!link) return;
+
+    // Increment click count
+    link.clicks++;
+    saveLinks(links);
+
+    // Animate count
+    const countEl = document.getElementById(`count-${link.id}`);
+    if (countEl) {
+      countEl.textContent = link.clicks;
+      countEl.classList.remove('bump');
+      void countEl.offsetWidth;
+      countEl.classList.add('bump');
+    }
+    updateHeaderStats();
+    closeModal();
+
+    // Redirect
+    window.open(link.original, '_blank', 'noopener,noreferrer');
+    pendingRedirectId = null;
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('show');
+    pendingRedirectId = null;
+  }
+
+  // Close modal on overlay click
+  document.getElementById('modalOverlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // ── Copy ───────────────────────────────────────────────────
+  function copyShort(btn, shortUrl) {
+    navigator.clipboard.writeText('https://' + shortUrl).then(() => {
+      btn.textContent = '✓ copied';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = 'copy';
+        btn.classList.remove('copied');
+      }, 2000);
+    }).catch(() => {
+      btn.textContent = 'failed';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1500);
+    });
+  }
+
+  // ── Clear All ──────────────────────────────────────────────
+  function clearAll() {
+    if (!loadLinks().length) return;
+    if (confirm('Delete all links? This cannot be undone.')) {
+      localStorage.removeItem('snip_links');
+      renderDashboard();
+      updateHeaderStats();
+    }
+  }
+
+  // ── Toast ──────────────────────────────────────────────────
+  function showToast(shortUrl) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toastUrl').textContent = shortUrl;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  // ── Enter key shortcut ─────────────────────────────────────
+  document.getElementById('urlInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') shortenURL();
+  });
+
+  // ── Init ───────────────────────────────────────────────────
+  renderDashboard();
+  updateHeaderStats();
+</script>
+</body>
+</html>
